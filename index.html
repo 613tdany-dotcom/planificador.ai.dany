@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planificador Docente Automático</title>
+    <!-- Carga de Tailwind CSS desde CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9; /* slate-100 */
+            color: #334155; /* slate-700 */
+        }
+        .container {
+            max-width: 1200px;
+        }
+        .form-input {
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1; /* slate-300 */
+            color: #1e293b; /* slate-800 */
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: #2563eb; /* blue-500 */
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.3);
+        }
+        .speech-btn {
+            background-color: #e2e8f0; /* slate-200 */
+            border: 1px solid #cbd5e1; /* slate-300 */
+            color: #475569; /* slate-600 */
+        }
+        .speech-btn:hover {
+            background-color: #dbeafe; /* blue-100 */
+            color: #1e3a8a; /* blue-900 */
+        }
+        /* Estilos para el acordeón */
+        details > summary {
+            list-style: none;
+            cursor: pointer;
+        }
+        details > summary::-webkit-details-marker {
+            display: none;
+        }
+        details > summary::before {
+            content: '▶';
+            margin-right: 0.5rem;
+            font-size: 0.8em;
+            transition: transform 0.2s;
+        }
+        details[open] > summary::before {
+            transform: rotate(90deg);
+        }
+        /* Estilos para el editor de texto enriquecido */
+        .toolbar-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+        .toolbar-btn:hover {
+            background-color: #cbd5e1; /* slate-300 */
+        }
+        [contenteditable][placeholder]:empty:before {
+            content: attr(placeholder);
+            pointer-events: none;
+            display: block; /* For Firefox */
+            color: #94a3b8; /* slate-400 */
+        }
+        /* Estilos para la consola de chat */
+        #consola-mensajes .mensaje-ai,
+        #consola-mensajes .mensaje-usuario {
+            opacity: 0;
+            transform: translateY(10px);
+            animation: fadeIn 0.3s forwards;
+        }
+        @keyframes fadeIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+     <script type="importmap">
+        {
+          "imports": {
+            "@google/genai": "https://aistudiocdn.com/@google/genai@^1.20.0"
+          }
+        }
+    </script>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body class="bg-slate-100 text-slate-700 min-h-screen p-4 sm:p-6">
+
+    <div class="container mx-auto bg-white rounded-2xl shadow-lg p-6 sm:p-8 space-y-8">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-blue-600 text-center">Planificador Docente Automático</h1>
+
+        <!-- Formulario principal -->
+        <div class="space-y-6">
+            <h2 class="text-xl font-semibold text-slate-700 border-b border-slate-200 pb-2">Información General</h2>
+            
+            <div class="space-y-2">
+                 <label class="block font-medium">Modalidad de Jornada:</label>
+                <div class="flex items-center space-x-4 bg-slate-50 p-2 rounded-lg">
+                    <div class="flex items-center">
+                        <input type="radio" id="modalidad-regular" name="modalidad" value="Regular" class="h-4 w-4 text-blue-600 border-slate-300 focus:ring-blue-500" checked>
+                        <label for="modalidad-regular" class="ml-2 block text-sm font-medium text-slate-700">Regular</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="radio" id="modalidad-multigrado" name="modalidad" value="Multigrado" class="h-4 w-4 text-blue-600 border-slate-300 focus:ring-blue-500">
+                        <label for="modalidad-multigrado" class="ml-2 block text-sm font-medium text-slate-700">Secuencia (Multigrado)</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="radio" id="modalidad-extendida" name="modalidad" value="Tanda Extendida" class="h-4 w-4 text-blue-600 border-slate-300 focus:ring-blue-500">
+                        <label for="modalidad-extendida" class="ml-2 block text-sm font-medium text-slate-700">T. Extendida</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="col-span-1">
+                    <label for="centro-educativo" class="block font-medium mb-1">Centro Educativo:</label>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="centro-educativo" class="form-input flex-grow p-2 rounded-lg" placeholder="Nombre del centro" spellcheck="true">
+                        <button type="button" class="speech-btn p-2 rounded-lg" data-target="centro-educativo">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-span-1">
+                    <label for="docente" class="block font-medium mb-1">Docente:</label>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="docente" class="form-input flex-grow p-2 rounded-lg" placeholder="Nombre del docente" spellcheck="true">
+                        <button type="button" class="speech-btn p-2 rounded-lg" data-target="docente">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-span-1">
+                    <label for="regional-distrito" class="block font-medium mb-1">Regional y Distrito:</label>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="regional-distrito" class="form-input flex-grow p-2 rounded-lg" placeholder="ej. Regional 08, Distrito 04">
+                        <button type="button" class="speech-btn p-2 rounded-lg" data-target="regional-distrito">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-span-1">
+                    <label for="seccion" class="block font-medium mb-1">Sección:</label>
+                    <select id="seccion" class="form-input w-full p-2 rounded-lg">
+                        <option value="A">A</option>
+                        <option value="B">B</option>
+                        <option value="C">C</option>
+                        <option value="D">D</option>
+                        <option value="E">E</option>
+                        <option value="F">F</option>
+                        <option value="G">G</option>
+                        <option value="H">H</option>
+                        <option value="I">I</option>
+                        <option value="J">J</option>
+                        <option value="K">K</option>
+                        <option value="L">L</option>
+                        <option value="M">M</option>
+                        <option value="N">N</option>
+                        <option value="O">O</option>
+                        <option value="P">P</option>
+                        <option value="Q">Q</option>
+                        <option value="R">R</option>
+                        <option value="S">S</option>
+                        <option value="T">T</option>
+                        <option value="U">U</option>
+                        <option value="V">V</option>
+                        <option value="W">W</option>
+                        <option value="X">X</option>
+                        <option value="Y">Y</option>
+                        <option value="Z">Z</option>
+                    </select>
+                </div>
+                <div class="col-span-1">
+                    <label for="nivel" class="block font-medium mb-1">Nivel:</label>
+                    <select id="nivel" class="form-input w-full p-2 rounded-lg">
+                        <option value="">Selecciona un nivel</option>
+                        <option value="Inicial">Inicial</option>
+                        <option value="Primario">Primario</option>
+                        <option value="Secundario">Secundario</option>
+                    </select>
+                </div>
+                <div class="col-span-1">
+                    <label for="area" class="block font-medium mb-1">Área Curricular:</label>
+                    <select id="area" class="form-input w-full p-2 rounded-lg">
+                        <option value="">Selecciona un área</option>
+                        <!-- Las opciones se llenarán con JavaScript -->
+                    </select>
+                </div>
+                <div id="grado-selector-container" class="col-span-1">
+                    <label for="grado" class="block font-medium mb-1">Grado:</label>
+                    <select id="grado" class="form-input w-full p-2 rounded-lg" disabled>
+                        <option value="">Selecciona un grado</option>
+                    </select>
+                </div>
+                <div class="col-span-1">
+                    <label for="tiempo-numero" class="block font-medium mb-1">Tiempo de ejecución:</label>
+                    <div class="flex items-center gap-2">
+                        <select id="tiempo-numero" class="form-input w-1/2 p-2 rounded-lg">
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                            <option value="4">4</option>
+                            <option value="5" selected>5</option>
+                            <option value="6">6</option>
+                            <option value="7">7</option>
+                            <option value="8">8</option>
+                            <option value="9">9</option>
+                            <option value="10">10</option>
+                        </select>
+                        <select id="tiempo-unidad" class="form-input w-1/2 p-2 rounded-lg">
+                            <option value="Semanas">Semanas</option>
+                            <option value="Meses">Meses</option>
+                            <option value="Días">Días</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-span-1 lg:col-span-4">
+                    <label for="periodo" class="block font-medium mb-1">Periodo:</label>
+                    <select id="periodo" class="form-input w-full p-2 rounded-lg">
+                        <option value="">Selecciona un periodo</option>
+                        <option value="Periodo 1 (Agosto - Octubre)">Periodo 1 (Agosto - Octubre)</option>
+                        <option value="Periodo 2 (Noviembre - Enero)">Periodo 2 (Noviembre - Enero)</option>
+                        <option value="Periodo 3 (Febrero - Marzo)">Periodo 3 (Febrero - Marzo)</option>
+                        <option value="Periodo 4 (Abril - Junio)">Periodo 4 (Abril - Junio)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="multigrade-grados-container" class="hidden bg-blue-50 p-4 rounded-lg border border-blue-200">
+                <label class="block font-medium mb-2 text-blue-800">Grados (selecciona uno o varios):</label>
+                <div id="grados-checkboxes-wrapper" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
+                    <!-- Checkboxes will be inserted here by JavaScript -->
+                </div>
+                <div class="mt-4">
+                    <label for="multigrade-plan-organization" class="block font-medium mb-1 text-blue-800">Organización de Planes Diarios (Opcional):</label>
+                    <textarea id="multigrade-plan-organization" class="form-input w-full p-2 rounded-lg" rows="3" placeholder="Ej: Agrupar 2 actividades por día de clase. El primer día combina la Actividad 1 y 2. El segundo día la Actividad 3 y 4, etc."></textarea>
+                </div>
+                <div class="mt-4 pt-4 border-t border-blue-200">
+                    <h3 class="font-semibold text-blue-800 mb-2">Fuente de Contenido de la Secuencia</h3>
+                    <div>
+                        <label for="multigrade-sequence-upload" class="block text-sm font-medium mb-1">Subir documento de secuencia (PDF, DOCX):</label>
+                        <input type="file" id="multigrade-sequence-upload" accept=".pdf,.doc,.docx" class="form-input w-full text-sm p-2 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                        <p class="text-xs text-slate-500 mt-1">Sube el documento para que la IA lo analice o para extraer su contenido directamente al generar.</p>
+                    </div>
+                    <!-- Botón de Análisis -->
+                    <div class="mt-4 text-center">
+                        <button id="analizar-secuencia-btn" disabled class="bg-indigo-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-indigo-700 transition-all duration-300 disabled:bg-slate-400 disabled:cursor-not-allowed flex justify-center items-center w-full sm:w-auto mx-auto">
+                            <span id="analizar-btn-text" class="flex items-center">
+                                <i class="fas fa-search-plus mr-2"></i>Analizar Secuencia con IA
+                            </span>
+                            <span id="analizar-btn-spinner" class="hidden"><i class="fas fa-spinner animate-spin"></i></span>
+                        </button>
+                    </div>
+                </div>
+                 <!-- Consola de Análisis de IA -->
+                <div id="analisis-consola-container" class="hidden mt-6 bg-white p-4 rounded-lg border border-slate-300 shadow-inner">
+                    <h3 class="text-lg font-semibold text-slate-800 mb-3 text-center">Asistente de Análisis de Secuencia</h3>
+                    <div id="consola-mensajes" class="h-80 overflow-y-auto p-3 bg-slate-100 rounded-md space-y-4 mb-4">
+                        <!-- Los mensajes del chat aparecerán aquí -->
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <textarea id="consola-input" rows="1" class="form-input flex-grow p-2 rounded-lg resize-none" placeholder="Pregúntale a la IA sobre la secuencia..."></textarea>
+                        <button id="consola-send-btn" class="bg-blue-600 text-white rounded-full h-10 w-10 flex-shrink-0 flex items-center justify-center hover:bg-blue-700 transition">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                        <button id="consola-speech-btn" class="bg-slate-200 text-slate-600 rounded-full h-10 w-10 flex-shrink-0 flex items-center justify-center hover:bg-slate-300 transition" data-target="consola-input">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-200">
+
+            <!-- Sección de Generación -->
+            <div class="bg-slate-50 p-6 rounded-xl space-y-6">
+                 <h2 class="text-xl font-semibold text-slate-700 text-center">Centro de Generación con IA</h2>
+                <div>
+                    <label for="tema-unidad" id="tema-unidad-label" class="block font-medium mb-1 text-lg">Tema de la Unidad:</label>
+                     <div class="flex items-center gap-2">
+                         <input type="text" id="tema-unidad" class="form-input flex-grow p-3 rounded-lg" placeholder="Escribe el tema o la secuencia" spellcheck="true">
+                         <button type="button" class="speech-btn p-3 rounded-lg" data-target="tema-unidad">
+                             <i class="fas fa-microphone"></i>
+                         </button>
+                    </div>
+                </div>
+                
+                <div>
+                    <label for="metodologia" class="block font-medium mb-1 text-lg">Metodología a Utilizar:</label>
+                    <div class="flex items-center gap-2">
+                        <textarea id="metodologia" class="form-input flex-grow p-3 rounded-lg" rows="2" placeholder="Describe la metodología (ej. Aprendizaje Basado en Proyectos, indagación dialógica, etc.)" spellcheck="true"></textarea>
+                        <button type="button" class="speech-btn p-3 rounded-lg" data-target="metodologia">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="doc-uploads-wrapper" class="space-y-4">
+                    <!-- Essential Uploads -->
+                    <div class="bg-white p-4 rounded-lg border border-slate-200 space-y-4">
+                        <h3 class="font-semibold text-slate-600 flex items-center gap-2">
+                            <i class="fas fa-file-import text-blue-500"></i>
+                            <span>Fuente de Contenido Principal</span>
+                        </h3>
+                        <p class="text-sm text-slate-500">Sube tu adecuación curricular o documento base. La IA lo usará para generar el plan principal. Si no subes archivos, el plan se generará desde cero.</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="curriculum-upload" class="block text-sm font-medium mb-1"><i class="fas fa-file-alt mr-2 text-blue-500"></i>Subir currículo:</label>
+                                <input type="file" id="curriculum-upload" accept=".txt,.pdf,.doc,.docx,.pptx" class="form-input w-full text-sm p-2 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                                <div class="mt-4">
+                                    <label for="curriculum-tema-especifico" class="block text-sm font-medium mb-1"><i class="fas fa-search mr-2 text-green-500"></i>Tema a Buscar en el Currículo:</label>
+                                    <textarea id="curriculum-tema-especifico" rows="2" class="form-input w-full p-2 rounded-lg" placeholder="ej. 'Unidad 1: Los seres vivos'. Indica qué buscar la IA en el currículo." spellcheck="true"></textarea>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="ejes-transversales-upload" class="block text-sm font-medium mb-1"><i class="fas fa-stream mr-2 text-slate-500"></i>Doc. Ejes Transversales (Opcional):</label>
+                                <input type="file" id="ejes-transversales-upload" accept=".txt,.pdf,.doc,.docx,.pptx" class="form-input w-full text-sm p-2 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100 cursor-pointer">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Advanced/Optional Uploads -->
+                    <div class="bg-white p-4 rounded-lg border border-slate-200">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-semibold text-slate-600 flex items-center gap-2">
+                                <i class="fas fa-cogs text-blue-500"></i>
+                                <span>Opciones Avanzadas de Modelo</span>
+                            </h3>
+                            <label for="toggle-docs" class="inline-flex relative items-center cursor-pointer">
+                                <input type="checkbox" value="" id="toggle-docs" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                            </label>
+                        </div>
+                        
+                        <div id="optional-uploads-container" class="transition-all duration-500 ease-in-out max-h-0 overflow-hidden">
+                             <div class="pt-4 mt-4 border-t border-slate-200">
+                                <!-- Consola de Plantilla -->
+                                <div class="space-y-4 p-4 bg-slate-50 rounded-lg border">
+                                    <h4 class="text-md font-bold text-slate-700 text-center">Modelos de Plantilla (Opcional)</h4>
+                                    <p class="text-xs text-slate-500 text-center">Pega aquí tus plantillas. La IA usará este texto como una guía estructural estricta.</p>
+                                    <div class="space-y-4">
+                                        <div>
+                                            <label for="modelo-plantilla-consola" class="block text-sm font-medium mb-1"><i class="fas fa-paste mr-2 text-indigo-500"></i>Plantilla de Plan de Unidad:</label>
+                                            <div class="rich-text-toolbar border border-slate-300 rounded-t-lg p-1 bg-slate-100 flex items-center gap-1">
+                                                <button type="button" data-command="bold" class="toolbar-btn"><i class="fas fa-bold"></i></button>
+                                                <button type="button" data-command="italic" class="toolbar-btn"><i class="fas fa-italic"></i></button>
+                                                <button type="button" data-command="underline" class="toolbar-btn"><i class="fas fa-underline"></i></button>
+                                                <button type="button" data-command="insertUnorderedList" class="toolbar-btn"><i class="fas fa-list-ul"></i></button>
+                                                <button type="button" data-command="insertOrderedList" class="toolbar-btn"><i class="fas fa-list-ol"></i></button>
+                                            </div>
+                                            <div id="modelo-plantilla-consola" contenteditable="true" class="form-input w-full p-3 rounded-b-lg text-sm min-h-[250px] border-t-0" placeholder="Pega el contenido de tu plantilla de plan de unidad aquí..."></div>
+                                        </div>
+                                        <div>
+                                            <label for="modelo-plantilla-diario" class="block text-sm font-medium mb-1"><i class="fas fa-calendar-day mr-2 text-teal-500"></i>Plantilla de Plan Diario:</label>
+                                             <div class="rich-text-toolbar border border-slate-300 rounded-t-lg p-1 bg-slate-100 flex items-center gap-1">
+                                                <button type="button" data-command="bold" class="toolbar-btn"><i class="fas fa-bold"></i></button>
+                                                <button type="button" data-command="italic" class="toolbar-btn"><i class="fas fa-italic"></i></button>
+                                                <button type="button" data-command="underline" class="toolbar-btn"><i class="fas fa-underline"></i></button>
+                                                <button type="button" data-command="insertUnorderedList" class="toolbar-btn"><i class="fas fa-list-ul"></i></button>
+                                                <button type="button" data-command="insertOrderedList" class="toolbar-btn"><i class="fas fa-list-ol"></i></button>
+                                            </div>
+                                            <div id="modelo-plantilla-diario" contenteditable="true" class="form-input w-full p-3 rounded-b-lg text-sm min-h-[250px] border-t-0" placeholder="Pega el contenido de tu plantilla para los planes diarios aquí..."></div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label for="modelo-plantilla-instrucciones" class="block text-sm font-medium mb-1"><i class="fas fa-info-circle mr-2 text-yellow-500"></i>Instrucciones Adicionales para la IA (para ambos modelos):</label>
+                                        <textarea id="modelo-plantilla-instrucciones" rows="4" class="form-input w-full p-2 rounded-lg" placeholder="Ej: 'Rellena cada sección manteniendo el formato y el tono profesional del documento modelo. Presta especial atención a la sección de actividades de recuperación.'"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center pt-2">
+                    <div class="md:col-span-3">
+                        <label for="dias-clase" class="block font-medium mb-1 text-center md:text-left">Días de Clase:</label>
+                        <input type="number" id="dias-clase" class="form-input w-full p-3 rounded-lg" placeholder="Días (para secuencia)" min="1" max="30">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label for="duracion-clase" class="block font-medium mb-1 text-center md:text-left">Duración por Clase:</label>
+                        <select id="duracion-clase" class="form-input w-full p-3 rounded-lg">
+                            <option value="30 minutos">30 minutos</option>
+                            <option value="45 minutos">45 minutos</option>
+                            <option value="80 minutos">80 minutos</option>
+                            <option value="90 minutos" selected>90 minutos</option>
+                        </select>
+                    </div>
+                     <div class="md:col-span-6">
+                        <label class="block font-medium mb-1 text-white select-none">.</label> <!-- Spacer label -->
+                        <button id="generar-btn" class="bg-blue-600 text-white font-bold py-3 px-4 rounded-xl hover:bg-blue-700 transition-all duration-300 relative flex justify-center items-center w-full shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                            <span id="btn-text">Generar Plan</span>
+                            <span id="loading-spinner" class="hidden absolute text-2xl animate-spin"><i class="fas fa-spinner"></i></span>
+                        </button>
+                        <button id="detener-btn" class="hidden bg-red-600 text-white font-bold py-3 px-4 rounded-xl hover:bg-red-700 transition-all duration-300 flex justify-center items-center w-full shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                            <i class="fas fa-stop mr-2"></i>
+                            <span>Detener Generación</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="progress-container" class="hidden w-full bg-slate-200 rounded-full h-6 mt-4">
+                    <div id="progress-bar" class="bg-blue-600 h-6 rounded-full text-center text-white text-sm leading-6 transition-all duration-500" style="width: 0%">
+                        <span id="progress-text">Iniciando... 0%</span>
+                    </div>
+                </div>
+                <p id="error-message" class="text-red-400 mt-2 text-center hidden"></p>
+            </div>
+        </div>
+
+        <hr class="border-slate-200">
+
+        <div id="standard-content-wrapper">
+            <!-- Contenedor para el plan estandar -->
+            <div id="static-content-container" class="relative">
+                 <!-- Overlay -->
+                <div id="standard-content-overlay" class="absolute inset-0 bg-slate-100/80 backdrop-blur-sm flex items-center justify-center hidden z-10 rounded-lg p-4">
+                    <div class="text-center font-semibold text-slate-700 p-6 bg-white/80 rounded-xl shadow-md border border-slate-200">
+                        <svg class="mx-auto h-10 w-10 text-blue-500 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
+                        <h3 class="text-lg">Generando desde Modelo</h3>
+                        <p class="text-sm font-normal text-slate-600">
+                            Se usará la plantilla que subiste. <br>Los campos del plan estándar se ignorarán.
+                        </p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                    <div class="space-y-6">
+                        <h2 class="text-xl font-semibold text-slate-700">Elementos Clave del Plan</h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label for="situacion" class="block font-medium mb-1">Situación de Aprendizaje:</label>
+                                <textarea id="situacion" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Generado por IA..." spellcheck="true"></textarea>
+                            </div>
+                            <div>
+                                <label for="ejes-transversales" class="block font-medium mb-1">Ejes Transversales:</label>
+                                <textarea id="ejes-transversales" rows="3" class="form-input w-full p-2 rounded-lg" placeholder="Generado por IA..." spellcheck="true"></textarea>
+                            </div>
+                            <div class="bg-blue-50 border-l-4 border-blue-400 p-3 rounded-md">
+                                <label for="competencias-combinadas" class="block font-medium mb-1 flex items-center gap-2">
+                                    <span>Competencias Fundamentales y Específicas:</span>
+                                    <i class="fas fa-edit text-blue-500 text-xs" title="Sección importante para revisar y personalizar"></i>
+                                </label>
+                                <textarea id="competencias-combinadas" rows="6" class="form-input w-full p-2 rounded-lg" placeholder="Generado por IA..." spellcheck="true"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-6">
+                        <h2 class="text-xl font-semibold text-slate-700">Contenidos y Estrategias</h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label for="estrategias" class="block font-medium mb-1">Estrategias de enseñanza y aprendizaje:</label>
+                                <textarea id="estrategias" rows="3" class="form-input w-full p-2 rounded-lg" placeholder="Generado por IA..." spellcheck="true"></textarea>
+                            </div>
+                            <div>
+                                <label for="conceptos" class="block font-medium mb-1">Conceptos:</label>
+                                <textarea id="conceptos" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Generado por IA..." spellcheck="true"></textarea>
+                            </div>
+                            <div>
+                                <label for="procedimientos" class="block font-medium mb-1">Procedimientos:</label>
+                                <textarea id="procedimientos" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Generado por IA..." spellcheck="true"></textarea>
+                            </div>
+                            <div>
+                                <label for="valores" class="block font-medium mb-1">Actitudes y Valores:</label>
+                                <textarea id="valores" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Generado por IA..." spellcheck="true"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-span-1 md:col-span-2 space-y-4">
+                        <h2 class="text-xl font-semibold text-slate-700">Actividades</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label for="actividades-ensenanza" class="block font-medium mb-1">De Enseñanza:</label>
+                                <textarea id="actividades-ensenanza" rows="8" class="form-input w-full p-2 rounded-lg" placeholder="Actividades del docente..." spellcheck="true"></textarea>
+                            </div>
+                            <div>
+                                <label for="actividades-aprendizaje" class="block font-medium mb-1">De Aprendizaje:</label>
+                                <textarea id="actividades-aprendizaje" rows="8" class="form-input w-full p-2 rounded-lg" placeholder="Actividades del estudiante..." spellcheck="true"></textarea>
+                            </div>
+                            <div>
+                                <label for="actividades-evaluacion" class="block font-medium mb-1">De Evaluación:</label>
+                                <textarea id="actividades-evaluacion" rows="8" class="form-input w-full p-2 rounded-lg" placeholder="Instrumentos de evaluación..." spellcheck="true"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-span-1 md:col-span-2 space-y-6">
+                        <h2 class="text-xl font-semibold text-slate-700">Evaluación y Recursos</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="bg-blue-50 border-l-4 border-blue-400 p-3 rounded-md">
+                                <label for="criterios-evaluacion" class="block font-medium mb-1 flex items-center gap-2">
+                                    <span>Criterios de Evaluación:</span>
+                                    <i class="fas fa-edit text-blue-500 text-xs" title="Sección importante para revisar y personalizar"></i>
+                                </label>
+                                <textarea id="criterios-evaluacion" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Generado por IA..." spellcheck="true"></textarea>
+                            </div>
+                            <div class="bg-blue-50 border-l-4 border-blue-400 p-3 rounded-md">
+                                <label for="indicadores-logro" class="block font-medium mb-1 flex items-center gap-2">
+                                    <span>Indicadores de Logro:</span>
+                                    <i class="fas fa-edit text-blue-500 text-xs" title="Sección importante para revisar y personalizar"></i>
+                                </label>
+                                <textarea id="indicadores-logro" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Generado por IA..." spellcheck="true"></textarea>
+                            </div>
+                            <div>
+                                <label for="recursos" class="block font-medium mb-1">Recursos:</label>
+                                <textarea id="recursos" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Recursos (pizarra, etc.)..." spellcheck="true"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contenedor para el plan multigrado -->
+            <div id="multigrade-content-container" class="hidden space-y-6">
+                <h2 class="text-xl font-semibold text-slate-700">Componentes de la Secuencia (Multigrado)</h2>
+                <div>
+                    <label for="mg-descripcion" class="block font-medium mb-1">Descripción de la Secuencia:</label>
+                    <textarea id="mg-descripcion" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Extraído del documento..." spellcheck="true"></textarea>
+                </div>
+                <div>
+                    <label for="mg-cantidad-actividades" class="block font-medium mb-1">Cantidad de Actividades:</label>
+                    <textarea id="mg-cantidad-actividades" rows="2" class="form-input w-full p-2 rounded-lg" placeholder="Extraído del documento..." spellcheck="true"></textarea>
+                </div>
+                <div>
+                    <label for="mg-bloques" class="block font-medium mb-1">Bloques de la Secuencia:</label>
+                    <textarea id="mg-bloques" rows="8" class="form-input w-full p-2 rounded-lg" placeholder="Extraído del documento..." spellcheck="true"></textarea>
+                </div>
+                <div>
+                    <label for="mg-competencias" class="block font-medium mb-1">Competencias Fundamentales y Específicas:</label>
+                    <textarea id="mg-competencias" rows="8" class="form-input w-full p-2 rounded-lg" placeholder="Extraído del documento..." spellcheck="true"></textarea>
+                </div>
+                <h3 class="text-lg font-semibold text-slate-600 pt-2 border-t">Contenidos</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label for="mg-contenidos-conceptuales" class="block font-medium mb-1">Conceptuales:</label>
+                        <textarea id="mg-contenidos-conceptuales" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Extraído del documento..." spellcheck="true"></textarea>
+                    </div>
+                    <div>
+                        <label for="mg-contenidos-procedimentales" class="block font-medium mb-1">Procedimentales:</label>
+                        <textarea id="mg-contenidos-procedimentales" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Extraído del documento..." spellcheck="true"></textarea>
+                    </div>
+                    <div>
+                        <label for="mg-contenidos-actitudinales" class="block font-medium mb-1">Actitudes y Valores:</label>
+                        <textarea id="mg-contenidos-actitudinales" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Extraído del documento..." spellcheck="true"></textarea>
+                    </div>
+                </div>
+                <div>
+                    <label for="mg-situacion-aprendizaje" class="block font-medium mb-1">Situación de Aprendizaje:</label>
+                    <textarea id="mg-situacion-aprendizaje" rows="5" class="form-input w-full p-2 rounded-lg" placeholder="Extraído del documento..." spellcheck="true"></textarea>
+                </div>
+                <div>
+                    <label for="mg-indicadores-logro" class="block font-medium mb-1">Indicadores de Logro:</label>
+                    <textarea id="mg-indicadores-logro" rows="8" class="form-input w-full p-2 rounded-lg" placeholder="Extraído del documento..." spellcheck="true"></textarea>
+                </div>
+                <div>
+                    <label for="mg-papelografo" class="block font-medium mb-1">Papelógrafo de Aprendizajes:</label>
+                    <textarea id="mg-papelografo" rows="8" class="form-input w-full p-2 rounded-lg" placeholder="Extraído del documento..." spellcheck="true"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contenedor para plan generado desde modelo -->
+        <div id="model-based-content-container" class="hidden space-y-4">
+            <h2 class="text-xl font-semibold text-slate-700">Plan de Unidad Generado (Basado en Modelo)</h2>
+            <div id="model-based-output" class="form-input w-full p-4 rounded-lg bg-slate-50 min-h-[400px] whitespace-pre-wrap overflow-auto border">
+                <!-- El contenido generado a partir de un modelo se insertará aquí -->
+            </div>
+        </div>
+
+        <!-- Secciones de generación extra (Planes diarios, Rúbrica, etc.) -->
+        <div id="extra-generation-sections" class="space-y-4 pt-6">
+            <details class="border border-slate-200 rounded-lg">
+                <summary class="p-4 text-xl font-semibold text-slate-700">Rúbrica de Evaluación</summary>
+                 <div class="p-4 border-t border-slate-200">
+                    <div id="rubrica-evaluacion-container" class="form-input w-full p-3 rounded-lg bg-slate-50 min-h-[200px] overflow-x-auto">
+                        <p class="text-slate-500">Se genera automáticamente con el Plan de Unidad...</p>
+                    </div>
+                </div>
+            </details>
+
+            <details class="border border-slate-200 rounded-lg">
+                <summary class="p-4 text-xl font-semibold text-slate-700">Plan de Evaluación por Competencias</summary>
+                <div class="p-4 border-t border-slate-200">
+                     <div id="plan-evaluacion-container" class="form-input w-full p-3 rounded-lg bg-slate-50 min-h-[200px]">
+                        <p class="text-slate-500">Se genera automáticamente después del plan de unidad...</p>
+                    </div>
+                </div>
+            </details>
+            
+            <details class="border border-slate-200 rounded-lg">
+                <summary class="p-4 text-xl font-semibold text-slate-700">Planes de Clase Diarios</summary>
+                <div class="p-4 border-t border-slate-200">
+                    <div id="planes-diarios-container" class="space-y-6 bg-slate-50 p-4 rounded-lg min-h-[100px]">
+                        <p id="planes-diarios-placeholder" class="text-slate-500 text-center">Los planes de clase detallados para cada día aparecerán aquí después de generar el plan de unidad.</p>
+                    </div>
+                </div>
+            </details>
+        </div>
+
+
+        <div class="space-y-6 bg-slate-50 p-6 rounded-xl">
+            <h2 class="text-xl font-semibold text-center text-blue-600">Opciones de Descarga y Personalización</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div>
+                    <label for="format-select" class="block font-medium mb-1">Formato:</label>
+                    <select id="format-select" class="form-input w-full p-2 rounded-lg">
+                        <option value="document">Documento</option>
+                        <option value="table">Tabla</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="theme-select" class="block font-medium mb-1">Tema de Color:</label>
+                    <select id="theme-select" class="form-input w-full p-2 rounded-lg">
+                        <option value="modern">Azul Moderno (Pred.)</option>
+                        <option value="default">Verde Clásico</option>
+                        <option value="elegant">Púrpura Elegante</option>
+                        <option value="corporate">Gris Profesional</option>
+                        <option value="creative">Naranja Creativo</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="font-select" class="block font-medium mb-1">Fuente:</label>
+                    <select id="font-select" class="form-input w-full p-2 rounded-lg">
+                        <option value="'Arial', 'Helvetica', sans-serif" selected>Arial</option>
+                        <option value="'Times New Roman', Times, serif">Times New Roman</option>
+                        <option value="'Courier New', Courier, monospace">Courier New</option>
+                        <option value="'Verdana', Geneva, sans-serif">Verdana</option>
+                        <option value="'Georgia', serif">Georgia</option>
+                    </select>
+                </div>
+                <div class="space-y-2">
+                    <label class="block font-medium mb-1">Logo o Imagen:</label>
+                    <input type="file" id="logo-upload" accept="image/png, image/jpeg" class="form-input w-full text-sm p-1 file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                    <button id="generar-imagen-btn" class="w-full bg-teal-600 text-white font-bold py-2 px-4 rounded-xl hover:bg-teal-700 transition-colors duration-300 relative flex justify-center items-center h-10 text-sm">
+                        <span id="gen-img-text">Generar Imagen con IA</span>
+                        <span id="gen-img-spinner" class="hidden absolute"><i class="fas fa-spinner animate-spin"></i></span>
+                    </button>
+                    <div id="image-preview-container" class="mt-2 relative">
+                         <img id="logo-preview" class="hidden w-32 h-32 object-contain mx-auto border border-slate-300 rounded-lg bg-white p-1">
+                         <button id="remove-image-btn" class="hidden absolute top-0 right-0 m-1 bg-red-600 text-white rounded-full h-6 w-6 flex items-center justify-center text-xs">&times;</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <hr class="border-slate-200">
+
+        <div class="flex flex-wrap justify-center items-center gap-4">
+            <button id="guardar-plan-btn" class="bg-blue-600 text-white font-bold py-3 px-6 rounded-xl text-md hover:bg-blue-700 transition-colors duration-300 transform hover:scale-105">
+                <i class="fas fa-save mr-2"></i>Guardar Plan Actual
+            </button>
+            <button id="descargar-word-btn" class="bg-green-600 text-white font-bold py-3 px-6 rounded-xl text-md hover:bg-green-700 transition-colors duration-300 transform hover:scale-105">
+                <i class="fas fa-file-word mr-2"></i>Descargar Plan Completo (Word)
+            </button>
+            <button id="borrar-todo-btn" class="bg-red-600 text-white font-bold py-3 px-6 rounded-xl text-md hover:bg-red-700 transition-colors duration-300 transform hover:scale-105">
+                <i class="fas fa-trash-alt mr-2"></i>Borrar Todo
+            </button>
+        </div>
+    </div>
+
+    <!-- Sección de Planes Guardados -->
+    <div class="container mx-auto bg-white rounded-2xl shadow-lg p-6 sm:p-8 space-y-4 mt-8">
+        <h2 class="text-xl font-semibold text-center text-blue-600">Mis Planes Guardados</h2>
+        <div id="planes-guardados-lista" class="space-y-3">
+             <p id="no-planes-msg" class="text-slate-500 text-center">Aún no has guardado ningún plan.</p>
+             <!-- Los planes guardados se insertarán aquí -->
+        </div>
+    </div>
+    
+    <template id="plan-guardado-template">
+         <div class="plan-guardado-item bg-slate-50 p-3 rounded-lg flex justify-between items-center border border-slate-200">
+            <div>
+                <span class="font-semibold text-slate-800 plan-title"></span>
+                <span class="text-sm text-slate-500 ml-2 plan-date"></span>
+            </div>
+            <div class="space-x-2">
+                <button class="load-btn bg-blue-100 text-blue-700 px-3 py-1 rounded-md text-sm font-semibold hover:bg-blue-200 transition">Cargar</button>
+                <button class="delete-btn bg-red-100 text-red-700 px-3 py-1 rounded-md text-sm font-semibold hover:bg-red-200 transition">Eliminar</button>
+            </div>
+        </div>
+    </template>
+
+    <footer class="text-center text-sm text-slate-500 py-6 mt-8">
+      <p>Diseñado y desarrollado por Dany Trinidad.</p>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <script type="module" src="/index.tsx"></script>
+</body>
+</html>

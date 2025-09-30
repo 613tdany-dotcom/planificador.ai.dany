@@ -1,0 +1,7 @@
+{
+  "name": "Copy of Planner AI 2",
+  "description": "An AI-powered application for educators to generate comprehensive science unit plans. Users can specify the level, grade, and topic to receive a detailed plan including learning situations, competencies, content, activities, and evaluation criteria, which can then be edited and downloaded as a PDF.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
